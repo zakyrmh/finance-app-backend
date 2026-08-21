@@ -1,0 +1,29 @@
+# Environment variables (berisi credential sensitif)
+.env
+.env.*
+
+# Binary / Build output
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+finance-app
+
+# Test binary
+*.test
+
+# Go coverage
+*.out
+*.prof
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
