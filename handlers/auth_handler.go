@@ -21,6 +21,26 @@ func NewAuthHandler(service *services.AuthService) *AuthHandler {
 	return &AuthHandler{Service: service}
 }
 
+// POST /api/v1/auth/register
+func (h *AuthHandler) Register(c fiber.Ctx) error {
+	var req models.RegisterRequest
+	if err := c.Bind().JSON(&req); err != nil {
+		return c.Status(400).JSON(fiber.Map{"error": "Format JSON tidak valid"})
+	}
+
+	tokenString, user, err := h.Service.Register(c.Context(), req)
+	if err != nil {
+		return handleError(c, err)
+	}
+
+	setAuthCookie(c, tokenString)
+
+	return c.Status(201).JSON(fiber.Map{
+		"message": "Register berhasil",
+		"data":    user,
+	})
+}
+
 // POST /api/v1/auth/login
 func (h *AuthHandler) Login(c fiber.Ctx) error {
 	var req models.LoginRequest
@@ -33,6 +53,15 @@ func (h *AuthHandler) Login(c fiber.Ctx) error {
 		return handleError(c, err)
 	}
 
+	setAuthCookie(c, tokenString)
+
+	return c.Status(200).JSON(fiber.Map{
+		"message": "Login berhasil",
+		"data":    user,
+	})
+}
+
+func setAuthCookie(c fiber.Ctx, tokenString string) {
 	// SET HTTP-ONLY COOKIE (Sangat aman dari XSS attack)
 	c.Cookie(&fiber.Cookie{
 		Name:     "token",
@@ -41,11 +70,6 @@ func (h *AuthHandler) Login(c fiber.Ctx) error {
 		HTTPOnly: true,  // JavaScript tidak bisa membaca cookie ini
 		Secure:   false, // Ubah ke true jika sudah menggunakan HTTPS di production
 		SameSite: "Lax",
-	})
-
-	return c.Status(200).JSON(fiber.Map{
-		"message": "Login berhasil",
-		"data":    user,
 	})
 }
 

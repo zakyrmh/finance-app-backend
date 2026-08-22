@@ -2,8 +2,10 @@ package repositories
 
 import (
 	"context"
+	"errors"
 	"finance-app/models"
 
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -13,6 +15,26 @@ type AuthRepository struct {
 
 func NewAuthRepository(pool *pgxpool.Pool) *AuthRepository {
 	return &AuthRepository{pool: pool}
+}
+
+// Create menyimpan user baru dan mengembalikan field yang digenerate PostgreSQL.
+func (r *AuthRepository) Create(ctx context.Context, user *models.User) error {
+	query := `
+		INSERT INTO users (name, email, password_hash)
+		VALUES ($1, $2, $3)
+		RETURNING id, created_at`
+
+	err := r.pool.QueryRow(ctx, query, user.Name, user.Email, user.PasswordHash).
+		Scan(&user.ID, &user.CreatedAt)
+	if err != nil {
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+			return models.ErrConflict("email sudah terdaftar")
+		}
+		return err
+	}
+
+	return nil
 }
 
 // GetByEmail mencari data user berdasarkan email untuk keperluan login

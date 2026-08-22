@@ -168,6 +168,35 @@ Semua request dan response menggunakan format `application/json`. Endpoint priva
 ---
 
 ### 2. Autentikasi (Auth)
+- **`POST /api/v1/auth/register`**
+  - **Request Body:**
+    ```json
+    {
+      "name": "John Doe",
+      "email": "user@example.com",
+      "password": "password123"
+    }
+    ```
+  - **Validasi:**
+    - `name`, `email`, dan `password` wajib diisi.
+    - `name` maksimal 100 karakter.
+    - `email` harus valid dan maksimal 150 karakter.
+    - `password` minimal 8 karakter.
+    - `email` harus unik.
+  - **Response (201 Created):**
+    ```json
+    {
+      "message": "Register berhasil",
+      "data": {
+        "id": "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11",
+        "name": "John Doe",
+        "email": "user@example.com",
+        "created_at": "2026-08-21T10:00:00Z"
+      }
+    }
+    ```
+  > Password di-hash menggunakan bcrypt sebelum disimpan. Setelah register berhasil, token JWT otomatis diset ke `HttpOnly` Cookie bernama `token` (berlaku 24 jam), sama seperti login.
+
 - **`POST /api/v1/auth/login`**
   - **Request Body:**
     ```json
@@ -345,7 +374,7 @@ Aplikasi menggunakan standarisasi response error melalui model `AppError`:
 | **`400 Bad Request`** | Input / format JSON tidak valid | Validasi kolom kosong, tipe transaksi salah, nominal negatif |
 | **`401 Unauthorized`** | Token hilang, invalid, atau kedaluwarsa | JWT verification gagal atau email/password salah |
 | **`404 Not Found`** | Resource tidak ditemukan | ID tidak ada atau mencoba akses data milik pengguna lain (*IDOR prevention*) |
-| **`409 Conflict`** | Pelanggaran dependensi relasi | Mencoba menghapus dompet/kategori/hutang yang masih memiliki relasi transaksi |
+| **`409 Conflict`** | Pelanggaran dependensi relasi / duplikasi data | Email sudah terdaftar atau mencoba menghapus dompet/kategori/hutang yang masih memiliki relasi transaksi |
 | **`500 Internal Server Error`** | Gangguan database / sistem | Error internal di-log di console server dan tidak membocorkan struktur query/tabel ke client |
 
 ---

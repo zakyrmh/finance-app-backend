@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.0] - 2026-08-22
+
+### Added
+- **User Registration API:** Added public `POST /api/v1/auth/register` endpoint with validation for required fields, email format, maximum field lengths, minimum password length, and unique email handling.
+- **Register Auto-Login:** Successful registration now issues the same 24-hour JWT `HttpOnly` cookie (`token`) used by login, allowing clients to continue directly into authenticated flows.
+
+### Changed
+- **Auth Token Generation:** Extracted JWT creation into a shared service helper so login and register use the same signing algorithm, claims, and expiration behavior.
+- **Email Normalization:** Login and register now trim and lowercase email input before database lookup or insert for more predictable account behavior.
+
+### Security
+- **Secure Password Storage:** Registration hashes passwords with `golang.org/x/crypto/bcrypt` before persistence; raw passwords are never stored or returned.
+- **PostgreSQL Conflict Handling:** Registration uses `INSERT ... RETURNING` via `pgxpool.QueryRow` and maps PostgreSQL unique constraint violation `23505` to a safe `409 Conflict` response without leaking database internals.
+
 ## [1.1.0] - 2026-08-21
 
 ### Added
