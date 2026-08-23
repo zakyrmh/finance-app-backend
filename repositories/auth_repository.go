@@ -50,3 +50,19 @@ func (r *AuthRepository) GetByEmail(ctx context.Context, email string) (models.U
 
 	return user, passwordHash, err
 }
+
+// GetByID mencari data user berdasarkan ID untuk endpoint /auth/me
+func (r *AuthRepository) GetByID(ctx context.Context, id string) (models.User, error) {
+	query := `SELECT id, name, email, created_at FROM users WHERE id = $1`
+
+	var user models.User
+	err := r.pool.QueryRow(ctx, query, id).Scan(
+		&user.ID, &user.Name, &user.Email, &user.CreatedAt,
+	)
+	if err != nil {
+		return models.User{}, models.ErrNotFound("user tidak ditemukan")
+	}
+
+	return user, nil
+}
+

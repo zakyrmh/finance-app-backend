@@ -24,9 +24,13 @@ func SetupRoutes(app *fiber.App, pool *pgxpool.Pool) {
 
 	api.Post("/auth/register", authHandler.Register)
 	api.Post("/auth/login", authHandler.Login)
+	api.Post("/auth/logout", authHandler.Logout)
 
 	// 2. PRIVATE ROUTES (Wajib melewati JWT Middleware)
 	private := api.Group("/", handlers.JWTMiddleware())
+
+	// Auth (Current User Profile)
+	private.Get("/auth/me", authHandler.Me)
 
 	// Wallets
 	walletRepo := repositories.NewWalletRepository(pool)

@@ -18,6 +18,7 @@ import (
 type AuthRepository interface {
 	Create(ctx context.Context, user *models.User) error
 	GetByEmail(ctx context.Context, email string) (models.User, string, error)
+	GetByID(ctx context.Context, id string) (models.User, error)
 }
 
 type AuthService struct {
@@ -102,6 +103,15 @@ func (s *AuthService) Login(ctx context.Context, req models.LoginRequest) (strin
 
 	return tokenString, user, nil
 }
+
+func (s *AuthService) GetMe(ctx context.Context, userID string) (models.User, error) {
+	if strings.TrimSpace(userID) == "" {
+		return models.User{}, models.ErrUnauthorized("Unauthorized: Silakan login terlebih dahulu")
+	}
+
+	return s.Repo.GetByID(ctx, userID)
+}
+
 
 func generateToken(user models.User) (string, error) {
 	secretKey := os.Getenv("JWT_SECRET_KEY")

@@ -219,6 +219,30 @@ Semua request dan response menggunakan format `application/json`. Endpoint priva
     ```
   > Token JWT diset secara otomatis ke dalam `HttpOnly` Cookie bernama `token` (berlaku 24 jam).
 
+- **`POST /api/v1/auth/logout`**
+  - **Response (200 OK):**
+    ```json
+    {
+      "message": "Logout berhasil"
+    }
+    ```
+  > Menghapus cookie `token` dari browser dengan mengirimkan `Set-Cookie` expire.
+
+- **`GET /api/v1/auth/me`** (Private)
+  - **Headers / Cookie:** Membutuhkan `token` cookie atau header `Authorization: Bearer <token>`
+  - **Response (200 OK):**
+    ```json
+    {
+      "message": "Data user berhasil diambil",
+      "data": {
+        "id": "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11",
+        "name": "John Doe",
+        "email": "user@example.com",
+        "created_at": "2026-08-21T10:00:00Z"
+      }
+    }
+    ```
+
 ---
 
 ### 3. Dompet (Wallets)

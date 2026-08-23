@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.3.0] - 2026-08-23
+
+### Added
+- **User Logout API:** Added public `POST /api/v1/auth/logout` endpoint that expires and clears the `HttpOnly` JWT cookie (`token`) with matching `Path: "/"`, `SameSite: "Lax"`, and negative `Max-Age` to terminate user sessions.
+- **User Profile API:** Added authenticated `GET /api/v1/auth/me` endpoint to retrieve current user details (`id`, `name`, `email`, `created_at`) directly from validated JWT claims and database lookup, removing the need for frontend workaround queries.
+
+### Changed
+- **Explicit Cookie Path:** Explicitly standardized `Path: "/"` across cookie setters (`Login`, `Register`, and `Logout`) to guarantee proper browser cookie scoping and deletion.
+
 ## [1.2.0] - 2026-08-22
 
 ### Added

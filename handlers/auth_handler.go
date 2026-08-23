@@ -61,11 +61,48 @@ func (h *AuthHandler) Login(c fiber.Ctx) error {
 	})
 }
 
+// POST /api/v1/auth/logout
+func (h *AuthHandler) Logout(c fiber.Ctx) error {
+	c.Cookie(&fiber.Cookie{
+		Name:     "token",
+		Value:    "",
+		Path:     "/",
+		MaxAge:   -1,
+		Expires:  time.Now().Add(-1 * time.Hour),
+		HTTPOnly: true,
+		Secure:   false,
+		SameSite: "Lax",
+	})
+
+	return c.Status(200).JSON(fiber.Map{
+		"message": "Logout berhasil",
+	})
+}
+
+// GET /api/v1/auth/me
+func (h *AuthHandler) Me(c fiber.Ctx) error {
+	userID, ok := c.Locals("user_id").(string)
+	if !ok || userID == "" {
+		return c.Status(401).JSON(fiber.Map{"error": "Unauthorized"})
+	}
+
+	user, err := h.Service.GetMe(c.Context(), userID)
+	if err != nil {
+		return handleError(c, err)
+	}
+
+	return c.Status(200).JSON(fiber.Map{
+		"message": "Data user berhasil diambil",
+		"data":    user,
+	})
+}
+
 func setAuthCookie(c fiber.Ctx, tokenString string) {
 	// SET HTTP-ONLY COOKIE (Sangat aman dari XSS attack)
 	c.Cookie(&fiber.Cookie{
 		Name:     "token",
 		Value:    tokenString,
+		Path:     "/",
 		Expires:  time.Now().Add(24 * time.Hour),
 		HTTPOnly: true,  // JavaScript tidak bisa membaca cookie ini
 		Secure:   false, // Ubah ke true jika sudah menggunakan HTTPS di production
