@@ -30,3 +30,8 @@ func ErrUnauthorized(message string) *AppError {
 func ErrConflict(message string) *AppError {
 	return &AppError{Code: 409, Message: message}
 }
+
+// ErrUnprocessable — validasi bisnis lulus format tapi tidak memenuhi aturan (422)
+func ErrUnprocessable(message string) *AppError {
+	return &AppError{Code: 422, Message: message}
+}

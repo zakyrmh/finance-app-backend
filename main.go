@@ -11,6 +11,7 @@ import (
 	"github.com/gofiber/fiber/v3"
 	"github.com/gofiber/fiber/v3/middleware/cors"
 	"github.com/gofiber/fiber/v3/middleware/logger"
+	"github.com/gofiber/fiber/v3/middleware/recover"
 	"github.com/joho/godotenv"
 )
 
@@ -20,10 +21,8 @@ func main() {
 		log.Println("Warning: File .env tidak ditemukan, menggunakan environment system")
 	}
 
-	// 2. Validasi JWT_SECRET_KEY wajib ada (mencegah sign/verify token dengan key kosong)
-	if os.Getenv("JWT_SECRET_KEY") == "" {
-		log.Fatal("❌ FATAL: JWT_SECRET_KEY belum diatur. Aplikasi tidak bisa berjalan tanpa secret key.")
-	}
+	// 2. Validasi JWT_SECRET_KEY wajib ada, cukup panjang, dan bukan placeholder
+	validateJWTSecret(os.Getenv("JWT_SECRET_KEY"))
 
 	// 3. Hubungkan ke Database
 	pool, err := database.Connect()
@@ -40,6 +39,7 @@ func main() {
 
 	// Middleware
 	app.Use(logger.New())
+	app.Use(recover.New()) // M-06: panic di handler tidak menghentikan proses, diubah jadi 500
 
 	// Konfigurasi CORS — hanya izinkan origin yang didaftarkan di env ALLOWED_ORIGINS
 	// Contoh .env: ALLOWED_ORIGINS=http://localhost:3000,https://finance.example.com
@@ -65,5 +65,18 @@ func main() {
 	log.Printf("🚀 Menjalankan server di http://localhost:%s\n", port)
 	if err := app.Listen(":" + port); err != nil {
 		log.Fatalf("❌ Server error: %v\n", err)
+	}
+}
+
+func validateJWTSecret(secret string) {
+	if secret == "" {
+		log.Fatal("❌ FATAL: JWT_SECRET_KEY belum diatur. Aplikasi tidak bisa berjalan tanpa secret key.")
+	}
+	if len(secret) < 32 {
+		log.Fatal("❌ FATAL: JWT_SECRET_KEY minimal 32 karakter. Generate dengan: openssl rand -base64 48")
+	}
+	lower := strings.ToLower(secret)
+	if strings.Contains(lower, "placeholder") || strings.Contains(lower, "changeme") || strings.Contains(lower, "ganti") {
+		log.Fatal("❌ FATAL: JWT_SECRET_KEY masih berisi placeholder. Ganti dengan secret acak: openssl rand -base64 48")
 	}
 }

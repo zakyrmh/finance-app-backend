@@ -3,6 +3,7 @@ package handlers
 import (
 	"fmt"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 
@@ -70,7 +71,7 @@ func (h *AuthHandler) Logout(c fiber.Ctx) error {
 		MaxAge:   -1,
 		Expires:  time.Now().Add(-1 * time.Hour),
 		HTTPOnly: true,
-		Secure:   false,
+		Secure:   cookieSecure(),
 		SameSite: "Lax",
 	})
 
@@ -104,10 +105,22 @@ func setAuthCookie(c fiber.Ctx, tokenString string) {
 		Value:    tokenString,
 		Path:     "/",
 		Expires:  time.Now().Add(24 * time.Hour),
-		HTTPOnly: true,  // JavaScript tidak bisa membaca cookie ini
-		Secure:   false, // Ubah ke true jika sudah menggunakan HTTPS di production
+		HTTPOnly: true, // JavaScript tidak bisa membaca cookie ini
+		Secure:   cookieSecure(),
 		SameSite: "Lax",
 	})
+}
+
+// cookieSecure: COOKIE_SECURE menang bila di-set; selain itu default true,
+// kecuali APP_ENV development/local.
+func cookieSecure() bool {
+	if v := strings.TrimSpace(os.Getenv("COOKIE_SECURE")); v != "" {
+		if b, err := strconv.ParseBool(v); err == nil {
+			return b
+		}
+	}
+	env := strings.ToLower(strings.TrimSpace(os.Getenv("APP_ENV")))
+	return env != "development" && env != "local"
 }
 
 // ---------------------------------------------------------
