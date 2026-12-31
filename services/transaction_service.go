@@ -41,8 +41,18 @@ type TransactionService struct {
 	Debts      OwnershipChecker
 }
 
-func NewTransactionService(repo TransactionRepository, categories CategoryLookup) *TransactionService {
-	return &TransactionService{Repo: repo, Categories: categories}
+func NewTransactionService(
+	repo TransactionRepository,
+	categories CategoryLookup,
+	wallets OwnershipChecker,
+	debts OwnershipChecker,
+) *TransactionService {
+	return &TransactionService{
+		Repo:       repo,
+		Categories: categories,
+		Wallets:    wallets,
+		Debts:      debts,
+	}
 }
 
 var uuidPattern = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)

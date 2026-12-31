@@ -73,7 +73,7 @@ func newSvc() (*TransactionService, *fakeTrxRepo) {
 		catTransfer:  {ID: catTransfer, UserID: userA, Name: "Transfer Internal", Type: "transfer"},
 		catOtherUser: {ID: catOtherUser, UserID: userB, Name: "Makanan", Type: "expense"},
 	}}
-	return NewTransactionService(repo, cats), repo
+	return NewTransactionService(repo, cats, nil, nil), repo
 }
 
 func expenseReq(items ...models.CreateTransactionItemRequest) models.TransactionCreateRequest {

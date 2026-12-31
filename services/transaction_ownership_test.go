@@ -31,17 +31,24 @@ const (
 )
 
 func newOwnershipSvc() (*TransactionService, *fakeTrxRepo) {
-	svc, repo := newSvc()
-	svc.Wallets = &fakeOwnershipChecker{owners: map[string]string{
+	repo := &fakeTrxRepo{}
+	cats := &fakeCategoryLookup{byID: map[string]*models.Category{
+		catMakanan:   {ID: catMakanan, UserID: userA, Name: "Makanan", Type: "expense"},
+		catMinuman:   {ID: catMinuman, UserID: userA, Name: "Minuman", Type: "expense"},
+		catGaji:      {ID: catGaji, UserID: userA, Name: "Gaji", Type: "income"},
+		catTransfer:  {ID: catTransfer, UserID: userA, Name: "Transfer Internal", Type: "transfer"},
+		catOtherUser: {ID: catOtherUser, UserID: userB, Name: "Makanan", Type: "expense"},
+	}}
+	wallets := &fakeOwnershipChecker{owners: map[string]string{
 		walletA:  userA,
 		walletA2: userA,
 		walletB:  userB,
 	}}
-	svc.Debts = &fakeOwnershipChecker{owners: map[string]string{
+	debts := &fakeOwnershipChecker{owners: map[string]string{
 		debtA: userA,
 		debtB: userB,
 	}}
-	return svc, repo
+	return NewTransactionService(repo, cats, wallets, debts), repo
 }
 
 func TestCreateTransaction_H01_WalletMilikUserLain(t *testing.T) {
