@@ -41,7 +41,7 @@ func (h *TransactionHandler) Create(c fiber.Ctx) error {
 }
 
 // GET /api/v1/transactions?page=1&limit=20
-func (h *TransactionHandler) GetAll(c fiber.Ctx) error {
+func (h *TransactionHandler) GetList(c fiber.Ctx) error {
 	userID, ok := c.Locals("user_id").(string)
 	if !ok || userID == "" {
 		return c.Status(401).JSON(fiber.Map{"error": "Unauthorized: User ID tidak ditemukan di token"})
@@ -59,5 +59,23 @@ func (h *TransactionHandler) GetAll(c fiber.Ctx) error {
 		"page":    pagination.Page,
 		"limit":   pagination.Limit,
 		"data":    trxs,
+	})
+}
+
+// GET /api/v1/transactions/:id — detail transaksi + item + category_name per item
+func (h *TransactionHandler) GetDetail(c fiber.Ctx) error {
+	userID, ok := c.Locals("user_id").(string)
+	if !ok || userID == "" {
+		return c.Status(401).JSON(fiber.Map{"error": "Unauthorized: User ID tidak ditemukan di token"})
+	}
+
+	trx, err := h.Service.GetTransactionByID(c.Context(), c.Params("id"), userID)
+	if err != nil {
+		return handleError(c, err)
+	}
+
+	return c.Status(200).JSON(fiber.Map{
+		"message": "Detail transaksi berhasil diambil",
+		"data":    trx,
 	})
 }

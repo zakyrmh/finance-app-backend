@@ -26,8 +26,8 @@ func (s *CategoryService) CreateCategory(ctx context.Context, req models.Categor
 	if req.Name == "" || req.UserID == "" {
 		return models.Category{}, models.ErrBadRequest("nama kategori dan user id wajib diisi")
 	}
-	if req.Type != "income" && req.Type != "expense" {
-		return models.Category{}, models.ErrBadRequest("tipe kategori harus 'income' atau 'expense'")
+	if req.Type != "income" && req.Type != "expense" && req.Type != "transfer" {
+		return models.Category{}, models.ErrBadRequest("tipe kategori harus 'income', 'expense', atau 'transfer'")
 	}
 
 	category := models.Category{

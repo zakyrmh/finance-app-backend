@@ -2,8 +2,10 @@ package repositories
 
 import (
 	"context"
+	"errors"
 	"finance-app/models"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -24,6 +26,20 @@ func (r *CategoryRepository) Create(ctx context.Context, category *models.Catego
 
 	return r.pool.QueryRow(ctx, query, category.UserID, category.Name, category.Type).
 		Scan(&category.ID, &category.CreatedAt)
+}
+
+// GetByID mengambil satu kategori milik user (untuk validasi item transaksi)
+func (r *CategoryRepository) GetByID(ctx context.Context, id string) (*models.Category, error) {
+	query := `SELECT id, user_id, name, type, created_at FROM categories WHERE id = $1`
+	var c models.Category
+	err := r.pool.QueryRow(ctx, query, id).Scan(&c.ID, &c.UserID, &c.Name, &c.Type, &c.CreatedAt)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, models.ErrNotFound("kategori tidak ditemukan")
+		}
+		return nil, err
+	}
+	return &c, nil
 }
 
 // GetAllByUserID mengambil seluruh kategori milik user
@@ -76,7 +92,8 @@ func (r *CategoryRepository) Delete(ctx context.Context, id string, userID strin
 func (r *CategoryRepository) HasTransactions(ctx context.Context, categoryID string) (bool, error) {
 	var exists bool
 	err := r.pool.QueryRow(ctx,
-		`SELECT EXISTS(SELECT 1 FROM transactions WHERE category_id = $1)`,
+		`SELECT EXISTS(SELECT 1 FROM transactions WHERE category_id = $1)
+		    OR EXISTS(SELECT 1 FROM transaction_items WHERE category_id = $1)`,
 		categoryID,
 	).Scan(&exists)
 	return exists, err

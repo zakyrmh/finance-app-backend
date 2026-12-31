@@ -13,12 +13,26 @@ type TransactionItem struct {
 	Subtotal      int64  `json:"subtotal"`
 	IsSplit       bool   `json:"is_split"`
 	DebtID        string `json:"debt_id,omitempty"`
+	CategoryID    string `json:"category_id"`
+	CategoryName  string `json:"category_name,omitempty"`
+	CategoryType  string `json:"category_type,omitempty"`
+}
+
+// CreateTransactionItemRequest payload item transaksi dari client.
+// CategoryID wajib (kategori adalah satu-satunya sumber kategori per transaksi).
+type CreateTransactionItemRequest struct {
+	ItemName   string `json:"item_name"`
+	Qty        int    `json:"qty"`
+	Price      int64  `json:"price"`
+	IsSplit    bool   `json:"is_split"`
+	DebtID     string `json:"debt_id,omitempty"`
+	CategoryID string `json:"category_id"`
 }
 
 type Transaction struct {
 	ID             string            `json:"id,omitempty"`
 	UserID         string            `json:"user_id"`
-	Type           string            `json:"type"` // 'income' atau 'expense'
+	Type           string            `json:"type"` // 'income', 'expense', atau 'transfer'
 	ReferenceCode  string            `json:"reference_code,omitempty"`
 	WalletID       string            `json:"wallet_id"`
 	ToWalletID     string            `json:"to_wallet_id,omitempty"`
@@ -29,15 +43,16 @@ type Transaction struct {
 	CreatedAt      time.Time         `json:"created_at,omitempty"`
 	Items          []TransactionItem `json:"items,omitempty"`
 	DebtID         string            `json:"debt_id,omitempty"`
-	CategoryID     string            `json:"category_id,omitempty"`
+	// CategoryID selalu NULL: kategori kini hanya ada di item (policy dijaga service).
+	CategoryID *string `json:"category_id"`
 }
 
 type TransactionCreateRequest struct {
-	UserID      string            `json:"user_id"`
-	Type        string            `json:"type"` // "income" atau "expense"
-	WalletID    string            `json:"wallet_id"`
-	ToWalletID  string            `json:"to_wallet_id,omitempty"`
-	CategoryID  string            `json:"category_id,omitempty"`
-	Description string            `json:"description"`
-	Items       []TransactionItem `json:"items"` // Minimal 1 item
+	UserID      string                         `json:"user_id"`
+	Type        string                         `json:"type"` // "income", "expense", atau "transfer"
+	WalletID    string                         `json:"wallet_id"`
+	ToWalletID  string                         `json:"to_wallet_id,omitempty"`
+	CategoryID  string                         `json:"category_id,omitempty"` // header — harus kosong
+	Description string                         `json:"description"`
+	Items       []CreateTransactionItemRequest `json:"items"` // Minimal 1 item
 }
