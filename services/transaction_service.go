@@ -29,9 +29,16 @@ type CategoryLookup interface {
 	GetByID(ctx context.Context, id string) (*models.Category, error)
 }
 
+// OwnershipChecker kebutuhan minimal service transaksi untuk validasi kepemilikan wallet/debt (H-01).
+type OwnershipChecker interface {
+	ExistsByIDAndUser(ctx context.Context, id, userID string) (bool, error)
+}
+
 type TransactionService struct {
 	Repo       TransactionRepository
 	Categories CategoryLookup
+	Wallets    OwnershipChecker
+	Debts      OwnershipChecker
 }
 
 func NewTransactionService(repo TransactionRepository, categories CategoryLookup) *TransactionService {
@@ -56,12 +63,32 @@ func (s *TransactionService) CreateTransaction(ctx context.Context, req models.T
 	if req.Type == "transfer" && req.ToWalletID == "" {
 		return models.Transaction{}, models.ErrBadRequest("to_wallet_id wajib diisi untuk transaksi transfer")
 	}
-	if req.Type == "transfer" && req.WalletID == req.ToWalletID {
-		return models.Transaction{}, models.ErrBadRequest("dompet asal dan tujuan transfer tidak boleh sama")
+	if req.ToWalletID != "" && req.WalletID == req.ToWalletID {
+		return models.Transaction{}, models.ErrUnprocessable("to_wallet_id: tidak boleh sama dengan wallet_id")
 	}
 	// Kategori hanya boleh di item; header transactions.category_id harus kosong.
 	if req.CategoryID != "" {
 		return models.Transaction{}, models.ErrUnprocessable("transactions.category_id: kategori transaksi harus kosong, isi kategori di item")
+	}
+
+	// Validasi ownership wallet & to_wallet sebelum ACID transaction dibuka (H-01).
+	if s.Wallets != nil {
+		ok, err := s.Wallets.ExistsByIDAndUser(ctx, req.WalletID, req.UserID)
+		if err != nil {
+			return models.Transaction{}, err
+		}
+		if !ok {
+			return models.Transaction{}, models.ErrUnprocessable("wallet_id: not found or unauthorized")
+		}
+		if req.ToWalletID != "" {
+			ok, err := s.Wallets.ExistsByIDAndUser(ctx, req.ToWalletID, req.UserID)
+			if err != nil {
+				return models.Transaction{}, err
+			}
+			if !ok {
+				return models.Transaction{}, models.ErrUnprocessable("to_wallet_id: not found or unauthorized")
+			}
+		}
 	}
 
 	items := make([]models.TransactionItem, len(req.Items))
@@ -112,6 +139,15 @@ func (s *TransactionService) CreateTransaction(ctx context.Context, req models.T
 			personal += subtotal
 		}
 		if reqItem.DebtID != "" {
+			if s.Debts != nil {
+				ok, err := s.Debts.ExistsByIDAndUser(ctx, reqItem.DebtID, req.UserID)
+				if err != nil {
+					return models.Transaction{}, err
+				}
+				if !ok {
+					return models.Transaction{}, models.ErrUnprocessable(fmt.Sprintf("item[%d].debt_id: not found or unauthorized", i))
+				}
+			}
 			mainDebtID = reqItem.DebtID
 		}
 

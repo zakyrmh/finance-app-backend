@@ -89,3 +89,13 @@ func (r *DebtRepository) HasTransactions(ctx context.Context, debtID string) (bo
 	return exists, err
 }
 
+// ExistsByIDAndUser - Mengecek apakah hutang/piutang ada dan dimiliki oleh user tertentu (H-01)
+func (r *DebtRepository) ExistsByIDAndUser(ctx context.Context, debtID, userID string) (bool, error) {
+	var exists bool
+	err := r.pool.QueryRow(ctx,
+		`SELECT EXISTS(SELECT 1 FROM debts WHERE id = $1 AND user_id = $2)`,
+		debtID, userID,
+	).Scan(&exists)
+	return exists, err
+}
+

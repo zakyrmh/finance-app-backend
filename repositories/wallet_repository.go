@@ -88,3 +88,13 @@ func (r *WalletRepository) HasTransactions(ctx context.Context, walletID string)
 	return exists, err
 }
 
+// ExistsByIDAndUser - Mengecek apakah dompet ada dan dimiliki oleh user tertentu (H-01)
+func (r *WalletRepository) ExistsByIDAndUser(ctx context.Context, walletID, userID string) (bool, error) {
+	var exists bool
+	err := r.pool.QueryRow(ctx,
+		`SELECT EXISTS(SELECT 1 FROM wallets WHERE id = $1 AND user_id = $2)`,
+		walletID, userID,
+	).Scan(&exists)
+	return exists, err
+}
+

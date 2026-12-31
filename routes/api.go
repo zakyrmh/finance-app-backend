@@ -52,19 +52,22 @@ func SetupRoutes(app *fiber.App, pool *pgxpool.Pool) {
 	categories.Put("/:id", categoryHandler.Update)
 	categories.Delete("/:id", categoryHandler.Delete)
 
+	// Debts
+	debtRepo := repositories.NewDebtRepository(pool)
+	debtService := services.NewDebtService(debtRepo)
+	debtHandler := handlers.NewDebtHandler(debtService)
+
 	// Transactions
 	trxRepo := repositories.NewTransactionRepository(pool)
 	trxService := services.NewTransactionService(trxRepo, categoryRepo)
+	trxService.Wallets = walletRepo
+	trxService.Debts = debtRepo
 	trxHandler := handlers.NewTransactionHandler(trxService)
 	transactions := private.Group("/transactions")
 	transactions.Post("/", trxHandler.Create)
 	transactions.Get("/", trxHandler.GetList)
 	transactions.Get("/:id", trxHandler.GetDetail)
 
-	// Debts
-	debtRepo := repositories.NewDebtRepository(pool)
-	debtService := services.NewDebtService(debtRepo)
-	debtHandler := handlers.NewDebtHandler(debtService)
 	debts := private.Group("/debts")
 	debts.Post("/", debtHandler.Create)
 	debts.Get("/", debtHandler.GetAll)
