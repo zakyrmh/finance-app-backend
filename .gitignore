@@ -1,6 +1,7 @@
 # Environment variables (berisi credential sensitif)
 .env
 .env.*
+!.env.example
 
 # Binary / Build output
 *.exe
