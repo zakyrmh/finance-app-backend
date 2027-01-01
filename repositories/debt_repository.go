@@ -21,8 +21,18 @@ func (r *DebtRepository) Create(ctx context.Context, debt *models.Debt) error {
 		VALUES ($1, $2, $3, $4, $5, $6)
 		RETURNING id, paid_amount, status, created_at, updated_at`
 
+	var toWalletID interface{}
+	if debt.ToWalletID != "" {
+		toWalletID = debt.ToWalletID
+	}
+
+	var fromWalletID interface{}
+	if debt.FromWalletID != "" {
+		fromWalletID = debt.FromWalletID
+	}
+
 	return r.pool.QueryRow(ctx, query,
-		debt.UserID, debt.CounterpartyName, debt.Type, debt.TotalAmount, debt.ToWalletID, debt.FromWalletID,
+		debt.UserID, debt.CounterpartyName, debt.Type, debt.TotalAmount, toWalletID, fromWalletID,
 	).Scan(&debt.ID, &debt.PaidAmount, &debt.Status, &debt.CreatedAt, &debt.UpdatedAt)
 }
 
