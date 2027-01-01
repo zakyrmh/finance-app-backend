@@ -1,0 +1,54 @@
+name: CI & Release Backend
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: write
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.27'
+          cache: true
+
+      - name: Vet
+        run: go vet ./...
+
+      - name: Test
+        run: go test ./... -count=1
+
+      - name: Build binary
+        run: CGO_ENABLED=0 go build -ldflags="-s -w" -o finance-app-backend .
+
+      - name: Upload binary (debug artifact)
+        uses: actions/upload-artifact@v4
+        with:
+          name: finance-app-backend
+          path: finance-app-backend
+          if-no-files-found: error
+
+      - name: Publish to GitHub Releases (main only)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.${{ github.run_number }}
+          name: Backend build #${{ github.run_number }}
+          body: |
+            Binary pra-kompilasi dari `main` (commit `${{ github.sha }}`).
+
+            Jalankan di VPS tanpa compile:
+            ```bash
+            ./finance-app-backend
+            ```
+          files: finance-app-backend
+          fail_on_unmatched_files: true

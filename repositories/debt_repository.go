@@ -17,19 +17,19 @@ func NewDebtRepository(pool *pgxpool.Pool) *DebtRepository {
 
 func (r *DebtRepository) Create(ctx context.Context, debt *models.Debt) error {
 	query := `
-		INSERT INTO debts (user_id, counterparty_name, type, total_amount)
-		VALUES ($1, $2, $3, $4)
+		INSERT INTO debts (user_id, counterparty_name, type, total_amount, to_wallet_id, from_wallet_id)
+		VALUES ($1, $2, $3, $4, $5, $6)
 		RETURNING id, paid_amount, status, created_at, updated_at`
 
 	return r.pool.QueryRow(ctx, query,
-		debt.UserID, debt.CounterpartyName, debt.Type, debt.TotalAmount,
+		debt.UserID, debt.CounterpartyName, debt.Type, debt.TotalAmount, debt.ToWalletID, debt.FromWalletID,
 	).Scan(&debt.ID, &debt.PaidAmount, &debt.Status, &debt.CreatedAt, &debt.UpdatedAt)
 }
 
 func (r *DebtRepository) GetAllByUserID(ctx context.Context, userID string, limit, offset int) ([]models.Debt, error) {
 	// Mengambil daftar hutang/piutang, diurutkan dari yang belum lunas (active) lalu berdasarkan waktu dengan pagination
 	query := `
-		SELECT id, user_id, counterparty_name, type, total_amount, paid_amount, status, created_at, updated_at
+		SELECT id, user_id, counterparty_name, type, total_amount, paid_amount, status, to_wallet_id, from_wallet_id, created_at, updated_at
 		FROM debts 
 		WHERE user_id = $1 
 		ORDER BY status ASC, created_at DESC
@@ -44,7 +44,7 @@ func (r *DebtRepository) GetAllByUserID(ctx context.Context, userID string, limi
 	var debts []models.Debt
 	for rows.Next() {
 		var d models.Debt
-		if err := rows.Scan(&d.ID, &d.UserID, &d.CounterpartyName, &d.Type, &d.TotalAmount, &d.PaidAmount, &d.Status, &d.CreatedAt, &d.UpdatedAt); err != nil {
+		if err := rows.Scan(&d.ID, &d.UserID, &d.CounterpartyName, &d.Type, &d.TotalAmount, &d.PaidAmount, &d.Status, &d.ToWalletID, &d.FromWalletID, &d.CreatedAt, &d.UpdatedAt); err != nil {
 			return nil, err
 		}
 		debts = append(debts, d)

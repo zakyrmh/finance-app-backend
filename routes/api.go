@@ -54,11 +54,11 @@ func SetupRoutes(app *fiber.App, pool *pgxpool.Pool) {
 
 	// Debts
 	debtRepo := repositories.NewDebtRepository(pool)
-	debtService := services.NewDebtService(debtRepo)
+	trxRepo := repositories.NewTransactionRepository(pool)
+	debtService := services.NewDebtService(debtRepo, walletRepo, trxRepo, categoryRepo)
 	debtHandler := handlers.NewDebtHandler(debtService)
 
 	// Transactions
-	trxRepo := repositories.NewTransactionRepository(pool)
 	trxService := services.NewTransactionService(trxRepo, categoryRepo, walletRepo, debtRepo)
 	trxHandler := handlers.NewTransactionHandler(trxService)
 	transactions := private.Group("/transactions")

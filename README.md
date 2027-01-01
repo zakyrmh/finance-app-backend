@@ -92,8 +92,12 @@ finance-app/
 │   ├── transaction_service.go
 │   └── wallet_service.go
 ├── sql/                 # Skrip DDL, Triggers, Views, & Schema PostgreSQL
-│   └── init_db.sql
+│   ├── init_db.sql      # Setup schema, role backend_worker, tabel, trigger, view
+│   ├── skema_db.sql     # Referensi skema
+│   ├── seed_categories.sql
+│   └── migrations/      # Migrasi incremental (NNN_deskripsi.sql)
 ├── .env                 # Environment configuration (di-gitignore)
+├── .env.example         # Contoh environment configuration (di-commit)
 ├── .gitignore           # Git ignore rules
 ├── go.mod
 ├── go.sum
@@ -106,7 +110,7 @@ finance-app/
 ## 🚀 Panduan Memulai (Getting Started)
 
 ### 1. Prasyarat
-- **Go:** Versi `1.22` atau lebih baru
+- **Go:** Versi `1.27` atau lebih baru (sesuai `go.mod`)
 - **PostgreSQL:** Versi `14` atau lebih baru
 
 ### 2. Setup Database PostgreSQL
@@ -118,21 +122,36 @@ psql -U postgres -d postgres -f sql/init_db.sql
 > Skrip di atas akan membuat schema `finance_app`, role `backend_worker`, tabel-tabel, triggers, sequences, dan views analitik.
 
 ### 3. Konfigurasi Environment (`.env`)
-Buat file `.env` di root direktori proyek (sesuaikan dengan kredensial database Anda):
+Salin contoh konfigurasi lalu sesuaikan dengan kredensial database Anda:
+
+```bash
+cp .env.example .env
+```
+
+Isi `.env.example` (semua variabel yang dibaca aplikasi):
 
 ```env
 # Format: postgres://username:password@host:port/dbname?options
 DATABASE_URL=postgres://backend_worker:backend_secret_123@localhost:5432/db_finance_app?sslmode=disable&search_path=finance_app
 
-# Kunci rahasia untuk menandatangani JWT (Wajib diisi)
+# Kunci rahasia untuk menandatangani JWT (Wajib, minimal 32 karakter, bukan placeholder)
+# Generate: openssl rand -base64 48
 JWT_SECRET_KEY=ganti_dengan_kunci_rahasia_acak_minimal_32_karakter_64_lebih_baik
 
-# Whitelist domain frontend untuk CORS (opsional, default: http://localhost:3000)
+# Whitelist domain frontend untuk CORS, dipisah koma (opsional, default: http://localhost:3000)
 ALLOWED_ORIGINS=http://localhost:3000,http://127.0.0.1:3000
 
 # Port server (opsional, default: 8080)
 PORT=8080
+
+# Lingkungan aplikasi: 'development'/'local' membuat cookie auth Secure=false (untuk HTTP localhost)
+APP_ENV=development
+
+# (Opsional) Paksa flag Secure cookie auth true/false; mengalahkan APP_ENV
+# COOKIE_SECURE=false
 ```
+
+> `JWT_SECRET_KEY` divalidasi saat startup: jika kosong, kurang dari 32 karakter, atau berisi placeholder (`ganti`, `changeme`, `placeholder`), server menolak berjalan.
 
 ### 4. Menjalankan Aplikasi
 
@@ -150,7 +169,58 @@ go build -o finance-app.exe main.go
 ./finance-app.exe
 ```
 
-Server akan aktif di `http://localhost:8080`.
+Server akan aktif di `http://localhost:8080`. Cek cepat dengan:
+
+```bash
+curl http://localhost:8080/api/v1/health
+# {"status":"success"}
+```
+
+---
+
+## 🔗 Menghubungkan Backend ke Frontend
+
+Frontend Nuxt (`finance-app-frontend/`) memanggil API lewat `useApi()` dengan `baseURL` dari `runtimeConfig.public.apiBase` (`NUXT_PUBLIC_API_BASE`, default `/api/v1`). Ada dua mode koneksi:
+
+### A. Mode Development (disarankan, via proxy Nuxt)
+Di `finance-app-frontend/nuxt.config.ts` sudah ada `routeRules` yang mem-proxy `/api/v1/**` ke `http://127.0.0.1:8080/api/v1/**`.
+
+1. Jalankan backend:
+   ```bash
+   go run main.go   # http://localhost:8080
+   ```
+2. Di `finance-app-frontend/.env`, cukup:
+   ```env
+   NUXT_PUBLIC_API_BASE=/api/v1
+   ```
+3. Jalankan frontend:
+   ```bash
+   pnpm dev         # http://localhost:3000
+   ```
+Browser memanggil `http://localhost:3000/api/v1/...` → diteruskan Nuxt ke backend. Cookie auth (`token`) terpasang di origin frontend, jadi *same-origin* dan tidak terkena CORS.
+
+### B. Mode Langsung (tanpa proxy) / Produksi
+Set `NUXT_PUBLIC_API_BASE` ke URL absolut backend:
+```env
+NUXT_PUBLIC_API_BASE=http://localhost:8080/api/v1
+```
+Lalu daftarkan origin frontend di backend (`ALLOWED_ORIGINS`), karena request menjadi lintas-origin (CORS + `credentials: 'include'`):
+```env
+# finance-app-backend/.env
+ALLOWED_ORIGINS=http://localhost:3000
+```
+Syarat agar cookie auth tetap jalan di mode ini:
+- `AllowCredentials: true` (sudah aktif di `main.go`) dan origin **tidak boleh** `*`.
+- Di HTTPS produksi, biarkan `APP_ENV` kosong / `COOKIE_SECURE=true` agar cookie ber-flag `Secure`.
+- Jika backend & frontend beda *site* (bukan sekadar beda port di `localhost`), cookie `SameSite=Lax` tidak akan terkirim lintas-site; letakkan keduanya di belakang domain yang sama (reverse proxy) atau gunakan Bearer token.
+
+### Ringkasan variabel yang harus sinkron
+
+| Backend (`finance-app-backend/.env`) | Frontend (`finance-app-frontend/.env`) | Keterangan |
+| --- | --- | --- |
+| `PORT=8080` | proxy `routeRules` di `nuxt.config.ts` (default `127.0.0.1:8080`) | Samakan port bila diubah |
+| `ALLOWED_ORIGINS=http://localhost:3000` | URL asal tempat frontend dibuka | Wajib saat mode langsung/produksi |
+| `APP_ENV=development` (kosong di produksi) | - | Mengatur flag `Secure` cookie `token` |
 
 ---
 
