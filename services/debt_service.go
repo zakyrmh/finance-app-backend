@@ -51,16 +51,12 @@ func (s *DebtService) CreateDebt(ctx context.Context, req models.DebtCreateReque
 		return models.Debt{}, models.ErrBadRequest("jumlah nominal harus lebih besar dari 0")
 	}
 
-	// Untuk piutang, to_wallet_id wajib diisi (dompet tujuan uang masuk)
-	if req.Type == "receivable" && req.ToWalletID == "" {
-		return models.Debt{}, models.ErrBadRequest("to_wallet_id wajib diisi untuk piutang")
-	}
 	// Untuk piutang, from_wallet_id wajib diisi (dompet sumber dana, uang keluar)
 	if req.Type == "receivable" && req.FromWalletID == "" {
 		return models.Debt{}, models.ErrBadRequest("from_wallet_id wajib diisi untuk piutang (dompet sumber dana)")
 	}
-	// Sumber dan tujuan tidak boleh sama
-	if req.Type == "receivable" && req.FromWalletID == req.ToWalletID {
+	// Sumber dan tujuan tidak boleh sama (hanya berlaku bila to_wallet_id diisi)
+	if req.Type == "receivable" && req.ToWalletID != "" && req.FromWalletID == req.ToWalletID {
 		return models.Debt{}, models.ErrUnprocessable("from_wallet_id dan to_wallet_id tidak boleh sama")
 	}
 
@@ -72,6 +68,17 @@ func (s *DebtService) CreateDebt(ctx context.Context, req models.DebtCreateReque
 		}
 		if !ok {
 			return models.Debt{}, models.ErrUnprocessable("to_wallet_id: not found or unauthorized")
+		}
+	}
+
+	// Validasi wallet milik user untuk from_wallet_id (H-01)
+	if req.FromWalletID != "" && s.Wallets != nil {
+		ok, err := s.Wallets.ExistsByIDAndUser(ctx, req.FromWalletID, req.UserID)
+		if err != nil {
+			return models.Debt{}, err
+		}
+		if !ok {
+			return models.Debt{}, models.ErrUnprocessable("from_wallet_id: not found or unauthorized")
 		}
 	}
 
