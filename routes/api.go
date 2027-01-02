@@ -65,6 +65,8 @@ func SetupRoutes(app *fiber.App, pool *pgxpool.Pool) {
 	transactions.Post("/", trxHandler.Create)
 	transactions.Get("/", trxHandler.GetList)
 	transactions.Get("/:id", trxHandler.GetDetail)
+	transactions.Put("/:id", trxHandler.Update)
+	transactions.Delete("/:id", trxHandler.SoftDelete)
 
 	debts := private.Group("/debts")
 	debts.Post("/", debtHandler.Create)

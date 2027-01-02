@@ -79,3 +79,45 @@ func (h *TransactionHandler) GetDetail(c fiber.Ctx) error {
 		"data":    trx,
 	})
 }
+
+// PUT /api/v1/transactions/:id — edit transaksi (semua field + item)
+func (h *TransactionHandler) Update(c fiber.Ctx) error {
+	userID, ok := c.Locals("user_id").(string)
+	if !ok || userID == "" {
+		return c.Status(401).JSON(fiber.Map{"error": "Unauthorized: User ID tidak ditemukan di token"})
+	}
+
+	id := c.Params("id")
+	var req models.UpdateTransactionRequest
+	if err := c.Bind().JSON(&req); err != nil {
+		return c.Status(400).JSON(fiber.Map{"error": "Format JSON tidak valid"})
+	}
+
+	// user_id selalu dari token, bukan dari body
+	req.UserID = userID
+
+	trx, err := h.Service.UpdateTransaction(c.Context(), id, userID, req)
+	if err != nil {
+		return handleError(c, err)
+	}
+
+	return c.Status(200).JSON(fiber.Map{
+		"message": "Transaksi berhasil diperbarui",
+		"data":    trx,
+	})
+}
+
+// DELETE /api/v1/transactions/:id — batalkan transaksi (soft delete, saldo dikembalikan)
+func (h *TransactionHandler) SoftDelete(c fiber.Ctx) error {
+	userID, ok := c.Locals("user_id").(string)
+	if !ok || userID == "" {
+		return c.Status(401).JSON(fiber.Map{"error": "Unauthorized: User ID tidak ditemukan di token"})
+	}
+
+	id := c.Params("id")
+	if err := h.Service.SoftDeleteTransaction(c.Context(), id, userID); err != nil {
+		return handleError(c, err)
+	}
+
+	return c.Status(200).JSON(fiber.Map{"message": "Transaksi berhasil dibatalkan"})
+}

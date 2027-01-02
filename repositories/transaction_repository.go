@@ -81,11 +81,97 @@ func (r *TransactionRepository) Create(ctx context.Context, trx *models.Transact
 	return tx.Commit(ctx)
 }
 
-// GetAll mendapatkan riwayat transaksi dengan pagination
+// Update memperbarui transaksi milik user dan mengganti seluruh item-nya dalam satu ACID block.
+// Saldo dompet & paid_amount hutang di-update otomatis oleh DB trigger (revert OLD + apply NEW).
+func (r *TransactionRepository) Update(ctx context.Context, id, userID string, trx *models.Transaction) error {
+	tx, err := r.pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+
+	var dbDebtID interface{}
+	if trx.DebtID != "" {
+		dbDebtID = trx.DebtID
+	} else {
+		dbDebtID = nil
+	}
+
+	var dbToWalletID interface{}
+	if trx.ToWalletID != "" {
+		dbToWalletID = trx.ToWalletID
+	} else {
+		dbToWalletID = nil
+	}
+
+	// Update header transaksi (hanya jika masih aktif dan milik user).
+	queryTrx := `
+        UPDATE transactions
+        SET type = $1, wallet_id = $2, to_wallet_id = $3, total_amount = $4,
+            personal_amount = $5, split_amount = $6, description = $7, debt_id = $8,
+            transaction_date = $9
+        WHERE id = $10 AND user_id = $11 AND deleted_at IS NULL
+        RETURNING id, reference_code, created_at`
+
+	err = tx.QueryRow(ctx, queryTrx,
+		trx.Type, trx.WalletID, dbToWalletID, trx.TotalAmount, trx.PersonalAmount, trx.SplitAmount,
+		trx.Description, dbDebtID, trx.TransactionDate, id, userID,
+	).Scan(&trx.ID, &trx.ReferenceCode, &trx.CreatedAt)
+
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return models.ErrNotFound("transaksi tidak ditemukan atau bukan milik Anda")
+		}
+		return err
+	}
+
+	// Ganti seluruh item lama dengan item baru.
+	if _, err := tx.Exec(ctx, `DELETE FROM transaction_items WHERE transaction_id = $1`, trx.ID); err != nil {
+		return err
+	}
+
+	queryItem := `
+		INSERT INTO transaction_items (transaction_id, item_name, qty, price, subtotal, is_split, debt_id, category_id)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`
+
+	for i, item := range trx.Items {
+		var itemDebtID interface{}
+		if item.DebtID != "" {
+			itemDebtID = item.DebtID
+		} else {
+			itemDebtID = nil
+		}
+
+		_, err = tx.Exec(ctx, queryItem, trx.ID, item.ItemName, item.Qty, item.Price, item.Subtotal, item.IsSplit, itemDebtID, item.CategoryID)
+		if err != nil {
+			return err
+		}
+		trx.Items[i].TransactionID = trx.ID
+	}
+
+	return tx.Commit(ctx)
+}
+
+// SoftDelete menandai transaksi sebagai dibatalkan (soft delete).
+// DB trigger otomatis mengembalikan saldo dompet & paid_amount hutang efek transaksi ini.
+func (r *TransactionRepository) SoftDelete(ctx context.Context, id, userID string) error {
+	cmdTag, err := r.pool.Exec(ctx,
+		`UPDATE transactions SET deleted_at = CURRENT_TIMESTAMP
+		 WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL`, id, userID)
+	if err != nil {
+		return err
+	}
+	if cmdTag.RowsAffected() == 0 {
+		return models.ErrNotFound("transaksi tidak ditemukan atau bukan milik Anda")
+	}
+	return nil
+}
+
+// GetAll mendapatkan riwayat transaksi (tidak termasuk yang dibatalkan) dengan pagination
 func (r *TransactionRepository) GetAll(ctx context.Context, userID string, limit, offset int) ([]models.Transaction, error) {
-	query := `SELECT id, user_id, type, reference_code, wallet_id, to_wallet_id, total_amount, personal_amount, split_amount, description, created_at 
+	query := `SELECT id, user_id, type, reference_code, wallet_id, to_wallet_id, total_amount, personal_amount, split_amount, description, transaction_date, created_at 
 	          FROM transactions 
-	          WHERE user_id = $1 
+	          WHERE user_id = $1 AND deleted_at IS NULL 
 	          ORDER BY created_at DESC 
 	          LIMIT $2 OFFSET $3`
 
@@ -99,7 +185,7 @@ func (r *TransactionRepository) GetAll(ctx context.Context, userID string, limit
 	for rows.Next() {
 		var t models.Transaction
 		var toWalletID *string
-		if err := rows.Scan(&t.ID, &t.UserID, &t.Type, &t.ReferenceCode, &t.WalletID, &toWalletID, &t.TotalAmount, &t.PersonalAmount, &t.SplitAmount, &t.Description, &t.CreatedAt); err != nil {
+		if err := rows.Scan(&t.ID, &t.UserID, &t.Type, &t.ReferenceCode, &t.WalletID, &toWalletID, &t.TotalAmount, &t.PersonalAmount, &t.SplitAmount, &t.Description, &t.TransactionDate, &t.CreatedAt); err != nil {
 			return nil, err
 		}
 		if toWalletID != nil {
@@ -119,10 +205,10 @@ func (r *TransactionRepository) GetByID(ctx context.Context, id, userID string) 
 	var toWalletID *string
 
 	err := r.pool.QueryRow(ctx, `
-		SELECT id, user_id, type, reference_code, wallet_id, to_wallet_id, total_amount, personal_amount, split_amount, description, category_id, created_at
+		SELECT id, user_id, type, reference_code, wallet_id, to_wallet_id, total_amount, personal_amount, split_amount, description, category_id, transaction_date, created_at, deleted_at
 		FROM transactions
-		WHERE id = $1 AND user_id = $2`, id, userID,
-	).Scan(&t.ID, &t.UserID, &t.Type, &t.ReferenceCode, &t.WalletID, &toWalletID, &t.TotalAmount, &t.PersonalAmount, &t.SplitAmount, &t.Description, &catID, &t.CreatedAt)
+		WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL`, id, userID,
+	).Scan(&t.ID, &t.UserID, &t.Type, &t.ReferenceCode, &t.WalletID, &toWalletID, &t.TotalAmount, &t.PersonalAmount, &t.SplitAmount, &t.Description, &catID, &t.TransactionDate, &t.CreatedAt, &t.DeletedAt)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, models.ErrNotFound("transaksi tidak ditemukan atau bukan milik Anda")
